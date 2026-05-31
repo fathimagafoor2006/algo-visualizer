@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AlgoViz — Algorithm Visualizer</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #080b0f;
+  --bg2: #0e1318;
+  --bg3: #141b22;
+  --border: rgba(255,255,255,0.06);
+  --border2: rgba(255,255,255,0.12);
+  --text: #c8d8e8;
+  --text2: #6a8098;
+  --accent: #00e5ff;
+  --accent2: #ff6b6b;
+  --accent3: #69ff8c;
+  --accent4: #ffcc00;
+  --accent5: #b06cff;
+  --mono: 'JetBrains Mono', monospace;
+  --display: 'Syne', sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:var(--mono);font-size:13px}
+
+/* scanline effect */
+body::after{
+  content:'';position:fixed;inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px);
+  pointer-events:none;z-index:9999
+}
+
+.app{display:grid;grid-template-columns:260px 1fr;grid-template-rows:56px 1fr;height:100vh}
+
+/* Header */
+header{
+  grid-column:1/-1;
+  display:flex;align-items:center;gap:16px;
+  padding:0 24px;
+  border-bottom:1px solid var(--border);
+  background:var(--bg2);
+}
+.logo{font-family:var(--display);font-size:18px;font-weight:800;letter-spacing:-0.5px;color:var(--accent)}
+.logo span{color:var(--text2)}
+.header-tag{font-size:10px;padding:2px 8px;border:1px solid var(--border2);border-radius:2px;color:var(--text2);letter-spacing:1px}
+.header-right{margin-left:auto;display:flex;align-items:center;gap:24px}
+.speed-wrap{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--text2)}
+.speed-wrap input[type=range]{width:80px;accent-color:var(--accent)}
+.controls{display:flex;gap:8px}
+.btn{
+  font-family:var(--mono);font-size:11px;
+  padding:6px 14px;border:1px solid var(--border2);
+  background:transparent;color:var(--text);
+  cursor:pointer;border-radius:2px;letter-spacing:0.5px;
+  transition:all 0.15s
+}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:700}
+.btn.primary:hover{background:#00c4dc}
+.btn:disabled{opacity:0.3;cursor:not-allowed}
+
+/* Sidebar */
+aside{
+  border-right:1px solid var(--border);
+  background:var(--bg2);
+  overflow-y:auto;
+  padding:16px 0;
+}
+aside::-webkit-scrollbar{width:3px}
+aside::-webkit-scrollbar-thumb{background:var(--border2)}
+
+.section-label{
+  font-size:9px;letter-spacing:2px;color:var(--text2);
+  padding:8px 16px 4px;text-transform:uppercase
+}
+.algo-btn{
+  display:block;width:100%;text-align:left;
+  font-family:var(--mono);font-size:12px;
+  padding:9px 16px;background:transparent;
+  border:none;color:var(--text2);cursor:pointer;
+  border-left:2px solid transparent;
+  transition:all 0.15s
+}
+.algo-btn:hover{color:var(--text);background:var(--bg3)}
+.algo-btn.active{color:var(--accent);border-left-color:var(--accent);background:rgba(0,229,255,0.04)}
+.algo-btn .tag{
+  float:right;font-size:9px;padding:1px 5px;
+  border-radius:1px;letter-spacing:0.5px
+}
+.tag-O1{background:rgba(105,255,140,0.15);color:var(--accent3)}
+.tag-On{background:rgba(255,204,0,0.15);color:var(--accent4)}
+.tag-On2{background:rgba(255,107,107,0.15);color:var(--accent2)}
+.tag-Onlogn{background:rgba(176,108,255,0.15);color:var(--accent5)}
+
+/* Main canvas */
+main{
+  display:flex;flex-direction:column;
+  overflow:hidden;background:var(--bg)
+}
+.viz-area{
+  flex:1;position:relative;overflow:hidden;
+  padding:24px;
+}
+.info-bar{
+  padding:10px 24px;
+  border-top:1px solid var(--border);
+  background:var(--bg2);
+  display:flex;gap:24px;align-items:center
+}
+.info-item{display:flex;gap:8px;align-items:center;font-size:11px}
+.info-label{color:var(--text2)}
+.info-val{color:var(--accent);font-weight:500}
+.step-desc{margin-left:auto;font-size:11px;color:var(--text2);max-width:400px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Canvas */
+#vizCanvas{display:block;width:100%;height:100%}
+
+/* Node styles for graph */
+.graph-svg{width:100%;height:100%;position:absolute;inset:0}
+
+/* Array bars */
+.bars-wrap{
+  display:flex;align-items:flex-end;gap:3px;
+  height:100%;width:100%;
+  position:absolute;inset:0;padding:24px;
+}
+.bar{
+  flex:1;border-radius:2px 2px 0 0;
+  transition:height 0.1s;
+  position:relative;
+}
+.bar-label{
+  position:absolute;bottom:-18px;left:50%;transform:translateX(-50%);
+  font-size:9px;color:var(--text2)
+}
+.bar.comparing{background:var(--accent2)!important}
+.bar.swapping{background:var(--accent4)!important}
+.bar.sorted{background:var(--accent3)!important}
+.bar.pivot{background:var(--accent5)!important}
+.bar.found{background:var(--accent)!important}
+
+/* Binary search */
+.bsearch-wrap{
+  position:absolute;inset:0;padding:24px;
+  display:flex;flex-direction:column;justify-content:center;gap:32px
+}
+.bsearch-arr{display:flex;gap:4px;flex-wrap:wrap}
+.bsearch-cell{
+  width:48px;height:48px;
+  border:1px solid var(--border2);
+  border-radius:4px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:14px;font-weight:700;
+  transition:all 0.2s;background:var(--bg3)
+}
+.bsearch-cell.low{border-color:var(--accent3);box-shadow:0 0 8px rgba(105,255,140,0.2)}
+.bsearch-cell.high{border-color:var(--accent2);box-shadow:0 0 8px rgba(255,107,107,0.2)}
+.bsearch-cell.mid{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.bsearch-cell.eliminated{opacity:0.2}
+.bsearch-cell.found{background:var(--accent3);color:var(--bg);border-color:var(--accent3)}
+.bsearch-legend{display:flex;gap:20px;font-size:11px}
+.legend-item{display:flex;align-items:center;gap:6px}
+.legend-dot{width:10px;height:10px;border-radius:50%}
+
+/* Graph SVG nodes */
+circle.node{stroke-width:2;cursor:pointer}
+circle.node.unvisited{fill:var(--bg3);stroke:var(--border2)}
+circle.node.visiting{fill:var(--accent4);stroke:var(--accent4)}
+circle.node.visited{fill:var(--accent3);stroke:var(--accent3)}
+circle.node.path{fill:var(--accent);stroke:var(--accent)}
+circle.node.start{fill:var(--accent5);stroke:var(--accent5)}
+circle.node.end{fill:var(--accent2);stroke:var(--accent2)}
+line.edge{stroke:var(--border2);stroke-width:2}
+line.edge.active{stroke:var(--accent4);stroke-width:3}
+line.edge.path{stroke:var(--accent);stroke-width:3}
+text.node-label{fill:var(--bg);font-family:var(--mono);font-size:12px;font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+text.edge-weight{fill:var(--text2);font-family:var(--mono);font-size:10px;text-anchor:middle}
+
+/* Welcome */
+.welcome{
+  position:absolute;inset:0;display:flex;
+  flex-direction:column;align-items:center;justify-content:center;gap:16px
+}
+.welcome h2{font-family:var(--display);font-size:32px;font-weight:800;color:var(--text);letter-spacing:-1px}
+.welcome p{color:var(--text2);font-size:13px}
+.welcome .hint{
+  margin-top:16px;font-size:11px;color:var(--text2);
+  border:1px solid var(--border);padding:10px 20px;border-radius:2px
+}
+.cursor{animation:blink 1s step-end infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+</style>
+</head>
+<body>
+<div class="app">
+
+<header>
+  <div class="logo">Algo<span>Viz</span></div>
+  <div class="header-tag">v1.0</div>
+  <div class="header-right">
+    <div class="speed-wrap">
+      <span>SPEED</span>
+      <input type="range" id="speedSlider" min="1" max="10" value="5">
+      <span id="speedVal">5x</span>
+    </div>
+    <div class="controls">
+      <button class="btn" id="newDataBtn" onclick="generateData()">NEW DATA</button>
+      <button class="btn primary" id="runBtn" onclick="runAlgo()" disabled>▶ RUN</button>
+      <button class="btn" id="resetBtn" onclick="resetViz()" disabled>RESET</button>
+    </div>
+  </div>
+</header>
+
+<aside>
+  <div class="section-label">Sorting</div>
+  <button class="algo-btn" onclick="selectAlgo('bubble')" id="btn-bubble">Bubble Sort<span class="tag tag-On2">O(n²)</span></button>
+  <button class="algo-btn" onclick="selectAlgo('selection')" id="btn-selection">Selection Sort<span class="tag tag-On2">O(n²)</span></button>
+  <button class="algo-btn" onclick="selectAlgo('insertion')" id="btn-insertion">Insertion Sort<span class="tag tag-On2">O(n²)</span></button>
+  <button class="algo-btn" onclick="selectAlgo('merge')" id="btn-merge">Merge Sort<span class="tag tag-Onlogn">O(n log n)</span></button>
+  <button class="algo-btn" onclick="selectAlgo('quick')" id="btn-quick">Quick Sort<span class="tag tag-Onlogn">O(n log n)</span></button>
+
+  <div class="section-label" style="margin-top:12px">Searching</div>
+  <button class="algo-btn" onclick="selectAlgo('binary')" id="btn-binary">Binary Search<span class="tag tag-O1">O(log n)</span></button>
+
+  <div class="section-label" style="margin-top:12px">Graph</div>
+  <button class="algo-btn" onclick="selectAlgo('bfs')" id="btn-bfs">BFS<span class="tag tag-On">O(V+E)</span></button>
+  <button class="algo-btn" onclick="selectAlgo('dfs')" id="btn-dfs">DFS<span class="tag tag-On">O(V+E)</span></button>
+  <button class="algo-btn" onclick="selectAlgo('dijkstra')" id="btn-dijkstra">Dijkstra's<span class="tag tag-Onlogn">O(E log V)</span></button>
+</aside>
+
+<main>
+  <div class="viz-area" id="vizArea">
+    <div class="welcome" id="welcome">
+      <h2>Select an algorithm<span class="cursor">_</span></h2>
+      <p>Choose from sorting, searching, or graph algorithms</p>
+      <div class="hint">← pick from the sidebar to begin</div>
+    </div>
+  </div>
+  <div class="info-bar">
+    <div class="info-item"><span class="info-label">ALGO</span><span class="info-val" id="infoAlgo">—</span></div>
+    <div class="info-item"><span class="info-label">COMPARISONS</span><span class="info-val" id="infoComps">0</span></div>
+    <div class="info-item"><span class="info-label">SWAPS</span><span class="info-val" id="infoSwaps">0</span></div>
+    <div class="info-item"><span class="info-label">STATUS</span><span class="info-val" id="infoStatus">IDLE</span></div>
+    <div class="step-desc" id="stepDesc">—</div>
+  </div>
+</main>
+
+</div>
+
+<script>
+let currentAlgo = null;
+let animating = false;
+let animFrames = [];
+let frameIdx = 0;
+let animTimer = null;
+let comparisons = 0;
+let swaps = 0;
+let array = [];
+let graphData = null;
+
+const speedSlider = document.getElementById('speedSlider');
+const speedVal = document.getElementById('speedVal');
+speedSlider.oninput = () => { speedVal.textContent = speedSlider.value + 'x'; };
+
+function getDelay() {
+  return Math.max(20, 600 - speedSlider.value * 55);
+}
+
+function setStatus(s) { document.getElementById('infoStatus').textContent = s; }
+function setDesc(s)   { document.getElementById('stepDesc').textContent = s; }
+function setComps(n)  { document.getElementById('infoComps').textContent = n; }
+function setSwaps(n)  { document.getElementById('infoSwaps').textContent = n; }
+
+function selectAlgo(name) {
+  if (animating) return;
+  currentAlgo = name;
+  document.querySelectorAll('.algo-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('btn-' + name).classList.add('active');
+  document.getElementById('infoAlgo').textContent = name.toUpperCase();
+  document.getElementById('runBtn').disabled = false;
+  document.getElementById('resetBtn').disabled = false;
+  resetViz();
+  generateData();
+}
+
+function generateData() {
+  if (animating) return;
+  resetViz();
+  if (!currentAlgo) return;
+
+  if (['bubble','selection','insertion','merge','quick'].includes(currentAlgo)) {
+    const n = 40;
+    array = Array.from({length:n}, () => Math.floor(Math.random()*90)+10);
+    renderBars(array, []);
+  } else if (currentAlgo === 'binary') {
+    const n = 20;
+    array = Array.from({length:n}, (_,i) => (i+1)*5 + Math.floor(Math.random()*4));
+    array.sort((a,b)=>a-b);
+    renderBinarySearch(array, {low:0, high:array.length-1, mid:-1, found:-1, eliminated:[]});
+  } else {
+    generateGraph();
+  }
+  document.getElementById('welcome').style.display = 'none';
+}
+
+function resetViz() {
+  if (animTimer) clearTimeout(animTimer);
+  animating = false;
+  animFrames = [];
+  frameIdx = 0;
+  comparisons = 0; swaps = 0;
+  setComps(0); setSwaps(0);
+  setStatus('IDLE'); setDesc('—');
+  document.getElementById('runBtn').disabled = currentAlgo ? false : true;
+}
+
+/* ─── BAR RENDERING ─────────────────────────────── */
+function renderBars(arr, highlights) {
+  const area = document.getElementById('vizArea');
+  let wrap = area.querySelector('.bars-wrap');
+  if (!wrap) {
+    area.innerHTML = '';
+    wrap = document.createElement('div');
+    wrap.className = 'bars-wrap';
+    area.appendChild(wrap);
+  }
+  const max = Math.max(...arr);
+  wrap.innerHTML = arr.map((v, i) => {
+    const h = (v / max * 85) + '%';
+    const cls = highlights.find(h => h.i === i);
+    const color = cls ? cls.color : `hsl(${200 + v}deg 60% 55%)`;
+    return `<div class="bar ${cls ? cls.cls : ''}" style="height:${h};background:${color}"></div>`;
+  }).join('');
+}
+
+/* ─── SORTING ALGOS ─────────────────────────────── */
+function runAlgo() {
+  if (!currentAlgo || animating) return;
+  animating = true;
+  document.getElementById('runBtn').disabled = true;
+  setStatus('RUNNING');
+
+  if (currentAlgo === 'bubble') bubbleSort();
+  else if (currentAlgo === 'selection') selectionSort();
+  else if (currentAlgo === 'insertion') insertionSort();
+  else if (currentAlgo === 'merge') mergeSortRun();
+  else if (currentAlgo === 'quick') quickSortRun();
+  else if (currentAlgo === 'binary') binarySearchRun();
+  else if (currentAlgo === 'bfs') bfsRun();
+  else if (currentAlgo === 'dfs') dfsRun();
+  else if (currentAlgo === 'dijkstra') dijkstraRun();
+}
+
+function playFrames(frames, renderFn, doneFn) {
+  animFrames = frames;
+  frameIdx = 0;
+  function step() {
+    if (frameIdx >= animFrames.length) {
+      animating = false;
+      setStatus('DONE');
+      document.getElementById('runBtn').disabled = false;
+      if (doneFn) doneFn();
+      return;
+    }
+    const f = animFrames[frameIdx++];
+    renderFn(f);
+    if (f.comps !== undefined) { comparisons = f.comps; setComps(f.comps); }
+    if (f.swps !== undefined)  { swaps = f.swps; setSwaps(f.swps); }
+    if (f.desc) setDesc(f.desc);
+    animTimer = setTimeout(step, getDelay());
+  }
+  step();
+}
+
+function bubbleSort() {
+  let arr = [...array];
+  const frames = [];
+  let comps = 0, swps = 0;
+  const n = arr.length;
+  for (let i = 0; i < n-1; i++) {
+    for (let j = 0; j < n-i-1; j++) {
+      comps++;
+      frames.push({ arr:[...arr], hl:[{i:j,cls:'comparing'},{i:j+1,cls:'comparing'}], comps, swps, desc:`Comparing arr[${j}]=${arr[j]} and arr[${j+1}]=${arr[j+1]}` });
+      if (arr[j] > arr[j+1]) {
+        [arr[j], arr[j+1]] = [arr[j+1], arr[j]];
+        swps++;
+        frames.push({ arr:[...arr], hl:[{i:j,cls:'swapping'},{i:j+1,cls:'swapping'}], comps, swps, desc:`Swapped! arr[${j}] and arr[${j+1}]` });
+      }
+    }
+    const sorted = Array.from({length:i+1},(_,k)=>({i:n-1-k,cls:'sorted'}));
+    frames.push({ arr:[...arr], hl:sorted, comps, swps, desc:`Pass ${i+1} complete` });
+  }
+  frames.push({ arr:[...arr], hl:arr.map((_,i)=>({i,cls:'sorted'})), comps, swps, desc:'Array sorted!' });
+  playFrames(frames, f => renderBars(f.arr, f.hl));
+}
+
+function selectionSort() {
+  let arr = [...array];
+  const frames = [];
+  let comps = 0, swps = 0;
+  const n = arr.length;
+  for (let i = 0; i < n-1; i++) {
+    let minIdx = i;
+    for (let j = i+1; j < n; j++) {
+      comps++;
+      frames.push({ arr:[...arr], hl:[{i:minIdx,cls:'pivot'},{i:j,cls:'comparing'}], comps, swps, desc:`Looking for min: arr[${j}]=${arr[j]} vs current min arr[${minIdx}]=${arr[minIdx]}` });
+      if (arr[j] < arr[minIdx]) minIdx = j;
+    }
+    if (minIdx !== i) {
+      [arr[i], arr[minIdx]] = [arr[minIdx], arr[i]];
+      swps++;
+      frames.push({ arr:[...arr], hl:[{i,cls:'swapping'},{i:minIdx,cls:'swapping'}], comps, swps, desc:`Placed min at index ${i}` });
+    }
+    const sorted = Array.from({length:i+1},(_,k)=>({i:k,cls:'sorted'}));
+    frames.push({ arr:[...arr], hl:sorted, comps, swps, desc:`Position ${i} finalized` });
+  }
+  frames.push({ arr:[...arr], hl:arr.map((_,i)=>({i,cls:'sorted'})), comps, swps, desc:'Array sorted!' });
+  playFrames(frames, f => renderBars(f.arr, f.hl));
+}
+
+function insertionSort() {
+  let arr = [...array];
+  const frames = [];
+  let comps = 0, swps = 0;
+  for (let i = 1; i < arr.length; i++) {
+    let key = arr[i], j = i - 1;
+    frames.push({ arr:[...arr], hl:[{i,cls:'pivot'}], comps, swps, desc:`Inserting arr[${i}]=${key}` });
+    while (j >= 0 && arr[j] > key) {
+      comps++; swps++;
+      arr[j+1] = arr[j];
+      frames.push({ arr:[...arr], hl:[{i:j,cls:'comparing'},{i:j+1,cls:'swapping'}], comps, swps, desc:`Shifted arr[${j}]=${arr[j]} right` });
+      j--;
+    }
+    arr[j+1] = key;
+    frames.push({ arr:[...arr], hl:[{i:j+1,cls:'sorted'}], comps, swps, desc:`Placed ${key} at index ${j+1}` });
+  }
+  frames.push({ arr:[...arr], hl:arr.map((_,i)=>({i,cls:'sorted'})), comps, swps, desc:'Array sorted!' });
+  playFrames(frames, f => renderBars(f.arr, f.hl));
+}
+
+function mergeSortRun() {
+  let arr = [...array];
+  const frames = [];
+  let comps = 0, swps = 0;
+
+  function merge(arr, l, m, r) {
+    const L = arr.slice(l, m+1), R = arr.slice(m+1, r+1);
+    let i=0, j=0, k=l;
+    while (i < L.length && j < R.length) {
+      comps++;
+      const hl = [];
+      for(let x=l;x<=r;x++) hl.push({i:x,cls:'comparing'});
+      frames.push({ arr:[...arr], hl, comps, swps, desc:`Merging: comparing ${L[i]} and ${R[j]}` });
+      if (L[i] <= R[j]) arr[k++] = L[i++];
+      else arr[k++] = R[j++];
+      swps++;
+    }
+    while (i < L.length) arr[k++] = L[i++];
+    while (j < R.length) arr[k++] = R[j++];
+    const hl = [];
+    for(let x=l;x<=r;x++) hl.push({i:x,cls:'sorted'});
+    frames.push({ arr:[...arr], hl, comps, swps, desc:`Merged range [${l}..${r}]` });
+  }
+
+  function mergeSort(arr, l, r) {
+    if (l >= r) return;
+    const m = Math.floor((l+r)/2);
+    mergeSort(arr, l, m);
+    mergeSort(arr, m+1, r);
+    merge(arr, l, m, r);
+  }
+
+  mergeSort(arr, 0, arr.length-1);
+  frames.push({ arr:[...arr], hl:arr.map((_,i)=>({i,cls:'sorted'})), comps, swps, desc:'Array sorted!' });
+  playFrames(frames, f => renderBars(f.arr, f.hl));
+}
+
+function quickSortRun() {
+  let arr = [...array];
+  const frames = [];
+  let comps = 0, swps = 0;
+
+  function partition(arr, low, high) {
+    const pivot = arr[high];
+    let i = low - 1;
+    frames.push({ arr:[...arr], hl:[{i:high,cls:'pivot'}], comps, swps, desc:`Pivot = ${pivot}` });
+    for (let j = low; j < high; j++) {
+      comps++;
+      frames.push({ arr:[...arr], hl:[{i:high,cls:'pivot'},{i:j,cls:'comparing'}], comps, swps, desc:`Comparing ${arr[j]} with pivot ${pivot}` });
+      if (arr[j] < pivot) {
+        i++;
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+        swps++;
+        frames.push({ arr:[...arr], hl:[{i:high,cls:'pivot'},{i,cls:'swapping'},{i:j,cls:'swapping'}], comps, swps, desc:`Swap ${arr[i]} and ${arr[j]}` });
+      }
+    }
+    [arr[i+1], arr[high]] = [arr[high], arr[i+1]];
+    swps++;
+    frames.push({ arr:[...arr], hl:[{i:i+1,cls:'sorted'}], comps, swps, desc:`Pivot placed at index ${i+1}` });
+    return i+1;
+  }
+
+  function quickSort(arr, low, high) {
+    if (low < high) {
+      const pi = partition(arr, low, high);
+      quickSort(arr, low, pi-1);
+      quickSort(arr, pi+1, high);
+    }
+  }
+
+  quickSort(arr, 0, arr.length-1);
+  frames.push({ arr:[...arr], hl:arr.map((_,i)=>({i,cls:'sorted'})), comps, swps, desc:'Array sorted!' });
+  playFrames(frames, f => renderBars(f.arr, f.hl));
+}
+
+/* ─── BINARY SEARCH ─────────────────────────────── */
+function renderBinarySearch(arr, state) {
+  const area = document.getElementById('vizArea');
+  let wrap = area.querySelector('.bsearch-wrap');
+  if (!wrap) {
+    area.innerHTML = '';
+    wrap = document.createElement('div');
+    wrap.className = 'bsearch-wrap';
+    area.appendChild(wrap);
+  }
+  const target = state.target !== undefined ? state.target : '?';
+  wrap.innerHTML = `
+    <div style="font-size:13px;color:var(--text2)">Searching for: <span style="color:var(--accent);font-size:18px;font-weight:700">${target}</span></div>
+    <div class="bsearch-arr">${arr.map((v,i) => {
+      let cls = '';
+      if (state.found === i) cls = 'found';
+      else if (state.eliminated && state.eliminated.includes(i)) cls = 'eliminated';
+      else if (state.mid === i) cls = 'mid';
+      else if (i === state.low) cls = 'low';
+      else if (i === state.high) cls = 'high';
+      return `<div class="bsearch-cell ${cls}">${v}<div style="font-size:9px;color:var(--text2);margin-top:2px">${i}</div></div>`;
+    }).join('')}</div>
+    <div class="bsearch-legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div><span style="color:var(--text2)">Mid</span></div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent3)"></div><span style="color:var(--text2)">Low</span></div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div><span style="color:var(--text2)">High</span></div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(255,255,255,0.1)"></div><span style="color:var(--text2)">Eliminated</span></div>
+    </div>
+  `;
+}
+
+function binarySearchRun() {
+  const target = array[Math.floor(Math.random() * array.length)];
+  const frames = [];
+  let comps = 0;
+  let low = 0, high = array.length - 1;
+  const eliminated = [];
+
+  frames.push({ low, high, mid:-1, target, eliminated:[...eliminated], comps, swps:0, desc:`Searching for ${target} in sorted array` });
+
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    comps++;
+    frames.push({ low, high, mid, target, eliminated:[...eliminated], comps, swps:0, desc:`Mid index=${mid}, value=${array[mid]}` });
+
+    if (array[mid] === target) {
+      frames.push({ low, high, mid, found:mid, target, eliminated:[...eliminated], comps, swps:0, desc:`Found ${target} at index ${mid}!` });
+      break;
+    } else if (array[mid] < target) {
+      for (let i = low; i <= mid; i++) eliminated.push(i);
+      frames.push({ low:mid+1, high, mid, target, eliminated:[...eliminated], comps, swps:0, desc:`${array[mid]} < ${target}, search right half` });
+      low = mid + 1;
+    } else {
+      for (let i = mid; i <= high; i++) eliminated.push(i);
+      frames.push({ low, high:mid-1, mid, target, eliminated:[...eliminated], comps, swps:0, desc:`${array[mid]} > ${target}, search left half` });
+      high = mid - 1;
+    }
+  }
+
+  playFrames(frames, f => renderBinarySearch(array, f));
+}
+
+/* ─── GRAPH ─────────────────────────────────────── */
+function generateGraph() {
+  const area = document.getElementById('vizArea');
+  const W = area.clientWidth, H = area.clientHeight;
+  const nodes = [];
+  const n = 10;
+
+  // circular layout + some random offset
+  for (let i = 0; i < n; i++) {
+    const angle = (i / n) * Math.PI * 2;
+    const r = Math.min(W, H) * 0.35;
+    nodes.push({
+      id: i,
+      x: W/2 + r * Math.cos(angle) + (Math.random()-0.5)*60,
+      y: H/2 + r * Math.sin(angle) + (Math.random()-0.5)*60,
+      label: String.fromCharCode(65 + i)
+    });
+  }
+
+  const edges = [];
+  // ensure connected
+  for (let i = 0; i < n-1; i++) {
+    const w = Math.floor(Math.random()*9)+1;
+    edges.push({from:i, to:i+1, weight:w});
+  }
+  // add random extra edges
+  for (let k = 0; k < 8; k++) {
+    const a = Math.floor(Math.random()*n);
+    const b = Math.floor(Math.random()*n);
+    if (a !== b && !edges.find(e=>(e.from===a&&e.to===b)||(e.from===b&&e.to===a))) {
+      edges.push({from:a, to:b, weight:Math.floor(Math.random()*9)+1});
+    }
+  }
+
+  graphData = { nodes, edges, start: 0, end: n-1 };
+  renderGraph({ nodes, edges, nodeStates:{}, edgeStates:{} });
+}
+
+function renderGraph(state) {
+  const area = document.getElementById('vizArea');
+  let svg = area.querySelector('.graph-svg');
+  if (!svg) {
+    area.innerHTML = '';
+    svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.classList.add('graph-svg');
+    area.appendChild(svg);
+  }
+  const { nodes, edges, nodeStates, edgeStates, dist } = state;
+  const W = area.clientWidth, H = area.clientHeight;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+
+  svg.innerHTML = '';
+
+  // defs for arrowhead
+  const defs = document.createElementNS('http://www.w3.org/2000/svg','defs');
+  defs.innerHTML = `<marker id="arr" viewBox="0 0 10 10" refX="18" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6a8098"/></marker>`;
+  svg.appendChild(defs);
+
+  // edges
+  edges.forEach((e,i) => {
+    const a = nodes[e.from], b = nodes[e.to];
+    const key = `${e.from}-${e.to}`;
+    const cls = edgeStates[key] || '';
+    const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',a.x); line.setAttribute('y1',a.y);
+    line.setAttribute('x2',b.x); line.setAttribute('y2',b.y);
+    line.classList.add('edge');
+    if (cls) line.classList.add(cls);
+    svg.appendChild(line);
+
+    if (currentAlgo === 'dijkstra') {
+      const mx = (a.x+b.x)/2, my = (a.y+b.y)/2;
+      const wt = document.createElementNS('http://www.w3.org/2000/svg','text');
+      wt.setAttribute('x', mx); wt.setAttribute('y', my-6);
+      wt.classList.add('edge-weight');
+      wt.textContent = e.weight;
+      svg.appendChild(wt);
+    }
+  });
+
+  // nodes
+  nodes.forEach((n,i) => {
+    const s = nodeStates[i] || (i===graphData.start ? 'start' : (i===graphData.end ? 'end' : 'unvisited'));
+    const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+    const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('cx',n.x); c.setAttribute('cy',n.y); c.setAttribute('r',20);
+    c.classList.add('node', s);
+    g.appendChild(c);
+    const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x',n.x); t.setAttribute('y',n.y);
+    t.classList.add('node-label');
+    t.textContent = n.label;
+    g.appendChild(t);
+    if (dist && dist[i] !== undefined && dist[i] !== Infinity) {
+      const d = document.createElementNS('http://www.w3.org/2000/svg','text');
+      d.setAttribute('x',n.x); d.setAttribute('y',n.y+34);
+      d.setAttribute('text-anchor','middle');
+      d.setAttribute('fill','var(--accent4)');
+      d.setAttribute('font-size','10');
+      d.setAttribute('font-family','var(--mono)');
+      d.textContent = dist[i] === Infinity ? '∞' : dist[i];
+      g.appendChild(d);
+    }
+    svg.appendChild(g);
+  });
+}
+
+function bfsRun() {
+  const { nodes, edges } = graphData;
+  const adj = buildAdj(nodes.length, edges);
+  const frames = [];
+  const nodeStates = {};
+  nodes.forEach((_,i) => nodeStates[i] = i === graphData.start ? 'start' : (i===graphData.end?'end':'unvisited'));
+  const edgeStates = {};
+  let comps = 0;
+
+  const visited = new Set();
+  const queue = [graphData.start];
+  visited.add(graphData.start);
+  nodeStates[graphData.start] = 'visiting';
+  frames.push({ nodes, edges, nodeStates:{...nodeStates}, edgeStates:{...edgeStates}, comps, swps:0, desc:'BFS: Start at node A, add to queue' });
+
+  while (queue.length) {
+    const curr = queue.shift();
+    nodeStates[curr] = 'visited';
+    frames.push({ nodes, edges, nodeStates:{...nodeStates}, edgeStates:{...edgeStates}, comps, swps:0, desc:`Visiting node ${nodes[curr].label}` });
+
+    for (const nb of adj[curr]) {
+      comps++;
+      const key = `${Math.min(curr,nb)}-${Math.max(curr,nb)}`;
+      if (!visited.has(nb)) {
+        visited.add(nb);
+        edgeStates[key] = 'active';
+        nodeStates[nb] = nb === graphData.end ? 'path' : 'visiting';
+        queue.push(nb);
+        frames.push({ nodes, edges, nodeStates:{...nodeStates}, edgeStates:{...edgeStates}, comps, swps:0, desc:`Found neighbor ${nodes[nb].label}, add to queue` });
+      }
+    }
+  }
+  frames.push({ nodes, edges, nodeStates:{...nodeStates}, edgeStates:{...edgeStates}, comps, swps:0, desc:'BFS complete — all reachable nodes visited' });
+  playFrames(frames, f => renderGraph(f));
+}
+
+function dfsRun() {
+  const { nodes, edges } = graphData;
+  const adj = buildAdj(nodes.length, edges);
+  const frames = [];
+  const nodeStates = {};
+  nodes.forEach((_,i) => nodeStates[i] = i===graphData.start?'start':(i===graphData.end?'end':'unvisited'));
+  const edgeStates = {};
+  const visited = new Set();
+  let comps = 0;
+
+  function dfs(v) {
+    visited.add(v);
+    nodeStates[v] = v===graphData.end ? 'path' : 'visiting';
+    frames.push({ nodes, edges, nodeStates:{...nodeStates}, edgeStates:{...edgeStates}, comps, swps:0, desc:`DFS visiting ${nodes[v].label}` });
+    for (const nb of adj[v]) {
+      comps++;
+      if (!visited.has(nb)) {
+        const key = `${Math.min(v,nb)}-${Math.max(v,nb)}`;
+        edgeStates[key] = 'active';
+        dfs(nb);
+      }
+    }
+    if (nodeStates[v] === 'visiting') nodeStates[v] = 'visited';
+  }
+
+  dfs(graphData.start);
+  frames.push({ nodes, edges, nodeStates:{...nodeStates}, edgeStates:{...edgeStates}, comps, swps:0, desc:'DFS complete' });
+  playFrames(frames, f => renderGraph(f));
+}
+
+function dijkstraRun() {
+  const { nodes, edges } = graphData;
+  const n = nodes.length;
+  const adj = buildWeightedAdj(n, edges);
+  const frames = [];
+  const nodeStates = {};
+  nodes.forEach((_,i) => nodeStates[i] = i===graphData.start?'start':(i===graphData.end?'end':'unvisited'));
+  const edgeStates = {};
+  let comps = 0;
+
+  const dist = Array(n).fill(Infinity);
+  dist[graphData.start] = 0;
+  const visited = new Set();
+
+  frames.push({ nodes, edges, nodeStates:{...nodeStates}, edgeStates:{...edgeStates}, dist:[...dist], comps, swps:0, desc:`Dijkstra: dist[A]=0, all others=∞` });
+
+  for (let iter = 0; iter < n; iter++) {
+    let u = -1;
+    for (let v = 0; v < n; v++) {
+      if (!visited.has(v) && (u===-1 || dist[v] < dist[u])) u = v;
+    }
+    if (u === -1 || dist[u] === Infinity) break;
+    visited.add(u);
+    nodeStates[u] = u===graphData.start?'start':(u===graphData.end?'path':'visited');
+    frames.push({ nodes, edges, nodeStates:{...nodeStates}, edgeStates:{...edgeStates}, dist:[...dist], comps, swps:0, desc:`Processing node ${nodes[u].label}, dist=${dist[u]}` });
+
+    for (const {to, weight} of adj[u]) {
+      comps++;
+      const key = `${Math.min(u,to)}-${Math.max(u,to)}`;
+      if (dist[u] + weight < dist[to]) {
+        dist[to] = dist[u] + weight;
+        edgeStates[key] = 'active';
+        if (nodeStates[to] === 'unvisited') nodeStates[to] = 'visiting';
+        frames.push({ nodes, edges, nodeStates:{...nodeStates}, edgeStates:{...edgeStates}, dist:[...dist], comps, swps:0, desc:`Relaxed edge ${nodes[u].label}→${nodes[to].label}: dist=${dist[to]}` });
+      }
+    }
+  }
+  frames.push({ nodes, edges, nodeStates:{...nodeStates}, edgeStates:{...edgeStates}, dist:[...dist], comps, swps:0, desc:'Dijkstra complete — shortest paths found' });
+  playFrames(frames, f => renderGraph(f));
+}
+
+function buildAdj(n, edges) {
+  const adj = Array.from({length:n}, ()=>[]);
+  edges.forEach(e => { adj[e.from].push(e.to); adj[e.to].push(e.from); });
+  return adj;
+}
+
+function buildWeightedAdj(n, edges) {
+  const adj = Array.from({length:n}, ()=>[]);
+  edges.forEach(e => {
+    adj[e.from].push({to:e.to, weight:e.weight});
+    adj[e.to].push({to:e.from, weight:e.weight});
+  });
+  return adj;
+}
+</script>
+</body>
+</html>
